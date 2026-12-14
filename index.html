@@ -1,0 +1,510 @@
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blue Love Animation</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #020711;
+    overflow: hidden;
+    font-family: Arial, sans-serif;
+}
+
+canvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+}
+
+.music-button {
+    position: fixed;
+    bottom: 28px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 11px 27px;
+    border: 1px solid rgba(80,170,255,.6);
+    border-radius: 30px;
+    background: rgba(5,25,55,.8);
+    color: #8acbff;
+    letter-spacing: 3px;
+    font-size: 11px;
+    cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="canvas"></canvas>
+
+<button class="music-button" id="musicButton">
+    PLAY MUSIC ♡
+</button>
+
+<audio id="music" loop>
+    <source src="about_you.ogg" type="audio/ogg">
+</audio>
+
+<script>
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const music = document.getElementById("music");
+const musicButton = document.getElementById("musicButton");
+
+let width, height;
+let centerX, centerY;
+let scale = 1;
+
+const BLUE = [
+    "#1c65ff",
+    "#318bff",
+    "#58baff",
+    "#8bd8ff",
+    "#c4eaff"
+];
+
+function random(min, max) {
+    return Math.random() * (max - min) + min;
+}
+
+function resize() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+
+    width = window.innerWidth;
+    height = window.innerHeight;
+
+    canvas.width = width * dpr;
+    canvas.height = height * dpr;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    centerX = width / 2;
+    centerY = height / 2 - 15;
+
+    scale = Math.min(width / 650, height / 570, 1.1);
+}
+
+window.addEventListener("resize", resize);
+resize();
+
+// =================================
+// BENTUK LOVE ASLI - TIDAK DIUBAH
+// =================================
+
+function heartPoint(t, size = 1) {
+    const x = 16 * Math.pow(Math.sin(t), 3);
+
+    const y =
+        13 * Math.cos(t)
+        - 5 * Math.cos(2 * t)
+        - 2 * Math.cos(3 * t)
+        - Math.cos(4 * t);
+
+    return {
+        x: centerX + x * size * scale,
+        y: centerY - y * size * scale
+    };
+}
+
+// =================================
+// PARTIKEL PEMBENTUK LOVE
+// =================================
+
+const formingParticles = [];
+
+const PARTICLE_COUNT = 230;
+
+for (let i = 0; i < PARTICLE_COUNT; i++) {
+
+    const t = random(0, Math.PI * 2);
+    const target = heartPoint(t, random(9.3, 10.3));
+
+    formingParticles.push({
+        x: random(0, width),
+        y: random(0, height),
+
+        startX: random(0, width),
+        startY: random(0, height),
+
+        targetX: target.x + random(-7, 7),
+        targetY: target.y + random(-7, 7),
+
+        size: random(0.7, 1.8),
+        color: BLUE[Math.floor(random(0, BLUE.length))],
+
+        delay: random(0, 0.55),
+        alpha: random(0.35, 0.95),
+
+        phase: random(0, Math.PI * 2)
+    });
+}
+
+let formation = 0;
+let formationDirection = 1;
+let formationPause = 0;
+
+function easeInOut(t) {
+    return t < 0.5
+        ? 2 * t * t
+        : 1 - Math.pow(-2 * t + 2, 2) / 2;
+}
+
+function drawFormingParticles(time) {
+
+    if (formationDirection === 1) {
+        formation += 0.0035;
+
+        if (formation >= 1) {
+            formation = 1;
+            formationDirection = 0;
+            formationPause = 100;
+        }
+    } else if (formationDirection === 0) {
+        formationPause--;
+
+        if (formationPause <= 0) {
+            formationDirection = -1;
+        }
+    } else {
+        formation -= 0.0035;
+
+        if (formation <= 0) {
+            formation = 0;
+            formationDirection = 1;
+        }
+    }
+
+    formingParticles.forEach(p => {
+
+        const progress = Math.max(
+            0,
+            Math.min(1, (formation - p.delay) / (1 - p.delay))
+        );
+
+        const eased = easeInOut(progress);
+
+        const scatterX = p.startX + Math.sin(time * 0.001 + p.phase) * 12;
+        const scatterY = p.startY + Math.cos(time * 0.001 + p.phase) * 12;
+
+        const x = scatterX + (p.targetX - scatterX) * eased;
+        const y = scatterY + (p.targetY - scatterY) * eased;
+
+        ctx.beginPath();
+        ctx.arc(x, y, p.size, 0, Math.PI * 2);
+
+        ctx.globalAlpha = p.alpha * (0.4 + eased * 0.6);
+        ctx.fillStyle = p.color;
+
+        ctx.shadowColor = p.color;
+        ctx.shadowBlur = 4;
+
+        ctx.fill();
+    });
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+}
+
+// =================================
+// GARIS HATI BERCAHAYA
+// =================================
+
+const traces = [];
+
+for (let i = 0; i < 55; i++) {
+    traces.push({
+        offset: random(0, Math.PI * 2),
+        size: random(8.5, 10.5),
+        speed: random(0.001, 0.003),
+        color: BLUE[Math.floor(random(0, BLUE.length))],
+        alpha: random(0.15, 0.5)
+    });
+}
+
+function drawHeartTraces(time) {
+
+    const visibility = Math.max(0, (formation - 0.55) / 0.45);
+
+    traces.forEach((trace, index) => {
+
+        ctx.beginPath();
+
+        const steps = 65;
+
+        for (let i = 0; i <= steps; i++) {
+
+            const t = (i / steps) * Math.PI * 2;
+
+            const wave =
+                Math.sin(t * 9 + time * trace.speed + trace.offset) * 0.12;
+
+            const point = heartPoint(t, trace.size + wave);
+
+            if (i === 0) {
+                ctx.moveTo(point.x, point.y);
+            } else {
+                ctx.lineTo(point.x, point.y);
+            }
+        }
+
+        ctx.closePath();
+
+        ctx.globalAlpha = trace.alpha * visibility;
+        ctx.strokeStyle = trace.color;
+        ctx.lineWidth = index % 5 === 0 ? 1.5 : 0.8;
+
+        ctx.shadowColor = trace.color;
+        ctx.shadowBlur = 5;
+
+        ctx.stroke();
+    });
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+}
+
+// =================================
+// COREtan DI DALAM LOVE
+// =================================
+
+const innerLines = [];
+
+for (let i = 0; i < 70; i++) {
+    innerLines.push({
+        start: random(0, Math.PI * 2),
+        end: random(0, Math.PI * 2),
+        size1: random(2, 8),
+        size2: random(2, 8),
+        color: BLUE[Math.floor(random(0, BLUE.length))],
+        alpha: random(0.12, 0.45),
+        speed: random(0.001, 0.003)
+    });
+}
+
+function drawInnerLines(time) {
+
+    const visibility = Math.max(0, (formation - 0.65) / 0.35);
+
+    innerLines.forEach(line => {
+
+        const a = heartPoint(line.start + time * line.speed, line.size1);
+        const b = heartPoint(line.end - time * line.speed, line.size2);
+
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+
+        ctx.globalAlpha = line.alpha * visibility;
+        ctx.strokeStyle = line.color;
+        ctx.lineWidth = 0.8;
+
+        ctx.stroke();
+    });
+
+    ctx.globalAlpha = 1;
+}
+
+// =================================
+// GARIS SILANG
+// =================================
+
+function drawCrossLines(time) {
+
+    const visibility = Math.max(0, (formation - 0.7) / 0.3);
+
+    for (let i = 0; i < 25; i++) {
+
+        const t1 = (i / 25) * Math.PI * 2;
+        const t2 = t1 + Math.sin(time * 0.001 + i) * 0.7 + 1.3;
+
+        const a = heartPoint(t1, 7.5);
+        const b = heartPoint(t2, 7.5);
+
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+
+        ctx.globalAlpha = visibility;
+
+        ctx.strokeStyle = i % 2 === 0
+            ? "rgba(45,140,255,0.15)"
+            : "rgba(120,205,255,0.12)";
+
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+    }
+
+    ctx.globalAlpha = 1;
+}
+
+// =================================
+// PARTIKEL LATAR
+// =================================
+
+const backgroundParticles = [];
+
+for (let i = 0; i < 35; i++) {
+    backgroundParticles.push({
+        x: random(0, width),
+        y: random(0, height),
+        size: random(0.5, 1.5),
+        speed: random(0.15, 0.5),
+        alpha: random(0.2, 0.8)
+    });
+}
+
+function drawBackground() {
+
+    backgroundParticles.forEach(p => {
+
+        p.y -= p.speed;
+
+        if (p.y < 0) {
+            p.y = height;
+            p.x = random(0, width);
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+
+        ctx.fillStyle = `rgba(80,170,255,${p.alpha})`;
+        ctx.fill();
+    });
+}
+
+// =================================
+// PARTIKEL DI SEKITAR LOVE
+// =================================
+
+const particles = [];
+
+for (let i = 0; i < 100; i++) {
+    particles.push({
+        angle: random(0, Math.PI * 2),
+        radius: random(90, 230),
+        speed: random(0.001, 0.004),
+        size: random(0.7, 2),
+        alpha: random(0.3, 0.9),
+        color: BLUE[Math.floor(random(0, BLUE.length))]
+    });
+}
+
+function drawParticles(time) {
+
+    particles.forEach(p => {
+
+        const angle = p.angle + time * p.speed;
+
+        const x = centerX + Math.cos(angle) * p.radius * scale;
+        const y = centerY + Math.sin(angle) * p.radius * scale;
+
+        ctx.beginPath();
+        ctx.arc(x, y, p.size, 0, Math.PI * 2);
+
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.fill();
+    });
+
+    ctx.globalAlpha = 1;
+}
+
+// =================================
+// GARIS UTAMA LOVE
+// =================================
+
+function drawMainHeart(time) {
+
+    const visibility = Math.max(0, (formation - 0.8) / 0.2);
+
+    const pulse = 1 + Math.sin(time * 0.002) * 0.025;
+
+    ctx.beginPath();
+
+    for (let i = 0; i <= 150; i++) {
+
+        const t = (i / 150) * Math.PI * 2;
+        const point = heartPoint(t, 10 * pulse);
+
+        if (i === 0) {
+            ctx.moveTo(point.x, point.y);
+        } else {
+            ctx.lineTo(point.x, point.y);
+        }
+    }
+
+    ctx.closePath();
+
+    ctx.globalAlpha = visibility;
+    ctx.strokeStyle = "#65baff";
+    ctx.lineWidth = 1.7;
+
+    ctx.shadowColor = "#238cff";
+    ctx.shadowBlur = 7;
+
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.shadowBlur = 0;
+}
+
+// =================================
+// ANIMASI UTAMA
+// =================================
+
+function animate(time) {
+
+    ctx.fillStyle = "rgba(2, 7, 17, 0.22)";
+    ctx.fillRect(0, 0, width, height);
+
+    drawBackground();
+    drawParticles(time);
+
+    // Partikel menyebar lalu membentuk LOVE
+    drawFormingParticles(time);
+
+    // Bentuk LOVE tetap sama
+    drawHeartTraces(time);
+    drawInnerLines(time);
+    drawCrossLines(time);
+    drawMainHeart(time);
+
+    requestAnimationFrame(animate);
+}
+
+requestAnimationFrame(animate);
+
+// =================================
+// MUSIK ABOUT YOU
+// =================================
+
+musicButton.addEventListener("click", async () => {
+
+    if (music.paused) {
+        try {
+            await music.play();
+            musicButton.textContent = "PAUSE MUSIC ♡";
+        } catch (error) {
+            console.error(error);
+            musicButton.textContent = "MUSIC ERROR";
+        }
+    } else {
+        music.pause();
+        musicButton.textContent = "PLAY MUSIC ♡";
+    }
+});
+
+</script>
+
+</body>
+</html>
